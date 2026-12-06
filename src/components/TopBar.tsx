@@ -10,6 +10,7 @@ import {
   LockOpen,
   LayoutGrid,
 } from 'lucide-react';
+import visortechEmblem from '../assets/images/visortech_emblem_icon_1796572533535.jpg';
 
 interface TopBarProps {
   searchQuery: string;
@@ -66,25 +67,12 @@ export const TopBar: React.FC<TopBarProps> = ({
         onClick={() => onSelectSection('home')}
         className="order-1 flex shrink-0 items-center gap-2.5 text-left transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-blue-500 sm:gap-3"
       >
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#2b7fff] to-[#1356d8] text-white shadow-md shadow-blue-900/50 ring-1 ring-blue-400/20 sm:h-10 sm:w-10">
-          <svg viewBox="0 0 32 32" className="h-6 w-6 sm:h-7 sm:w-7" fill="none" aria-hidden="true">
-            {/* Solid 8-tooth gear with circular center cutout */}
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M14.2 4.5h3.6l.6 2.3a9.2 9.2 0 0 1 2.2.9l2-1.2 2.5 2.5-1.2 2a9.2 9.2 0 0 1 .9 2.2l2.3.6v3.6l-2.3.6a9.2 9.2 0 0 1-.9 2.2l1.2 2-2.5 2.5-2-1.2a9.2 9.2 0 0 1-2.2.9l-.6 2.3h-3.6l-.6-2.3a9.2 9.2 0 0 1-2.2-.9l-2 1.2-2.5-2.5 1.2-2a9.2 9.2 0 0 1-.9-2.2l-2.3-.6v-3.6l2.3-.6a9.2 9.2 0 0 1 .9-2.2l-1.2-2 2.5-2.5 2 1.2a9.2 9.2 0 0 1 2.2-.9l.6-2.3ZM16 10.2a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 0 0 0-11.6Z"
-              fill="#FFFFFF"
-            />
-            {/* Eye silhouette inside gear center */}
-            <path
-              fillRule="evenodd"
-              clipRule="evenodd"
-              d="M16 12.7c-2.6 0-4.7 1.7-5.5 3.3.8 1.6 2.9 3.3 5.5 3.3s4.7-1.7 5.5-3.3c-.8-1.6-2.9-3.3-5.5-3.3Zm0 5.3a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"
-              fill="#FFFFFF"
-            />
-            {/* Pupil glint */}
-            <circle cx="16.6" cy="15.4" r="0.85" fill="#FFFFFF" />
-          </svg>
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-md shadow-blue-950/50 ring-1 ring-blue-400/30 sm:h-10 sm:w-10">
+          <img
+            src={visortechEmblem}
+            alt="Emblema VisorTech"
+            className="h-full w-full scale-115 object-contain"
+          />
         </div>
         <div className="whitespace-nowrap">
           <div className="font-display text-[18px] font-bold leading-none tracking-tight text-white sm:text-[20px]">
