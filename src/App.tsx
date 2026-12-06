@@ -15,6 +15,7 @@ import {
   X,
   SearchX,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -168,6 +169,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'prefs' | 'add'>('prefs');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   // Dynamic dropdown options from catalog
   const equipments = useMemo(
@@ -431,6 +433,14 @@ export default function App() {
     ? categories.find((c) => c.id === selectedCategoryId)
     : null;
 
+  const activeFilterCount =
+    (filters.type !== 'Todos' ? 1 : 0) +
+    (filters.categoryId !== 'Todas' ? 1 : 0) +
+    (filters.equipment !== 'Todos' ? 1 : 0) +
+    (filters.manufacturer !== 'Todos' ? 1 : 0) +
+    (filters.revision !== 'Todas' ? 1 : 0) +
+    (filters.tag.trim() ? 1 : 0);
+
   return (
     <div className="flex min-h-screen flex-col bg-[#07101d] text-slate-100">
       <TopBar
@@ -456,23 +466,38 @@ export default function App() {
         userRole={workspacePrefs.userRole}
       />
 
-      {/* Mobile category drawer trigger */}
-      <div className="flex items-center justify-between border-b border-slate-800 bg-[#081221] px-4 py-2 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0d192b] px-3 py-1.5 text-xs font-medium text-slate-200"
-        >
-          <Menu className="h-4 w-4" />
-          <span>Categorias ({categories.length})</span>
-        </button>
+      {/* Mobile / tablet drawer triggers */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-[#081221] px-3.5 py-2 sm:px-4 xl:hidden">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d192b] px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800 lg:hidden"
+          >
+            <Menu className="h-3.5 w-3.5" />
+            <span>Categorias ({categories.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen(true)}
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d192b] px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-blue-400" />
+            <span>Filtros</span>
+            {activeFilterCount > 0 && (
+              <span className="tabular-nums rounded-full bg-blue-600 px-1.5 py-0.2 text-[10px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => {
             setSettingsTab('add');
             setSettingsOpen(true);
           }}
-          className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
+          className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-500"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Novo documento</span>
@@ -503,6 +528,55 @@ export default function App() {
         </div>
       )}
 
+      {/* Mobile / Tablet Filters Drawer Overlay */}
+      {mobileFiltersOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end xl:hidden">
+          <div
+            className="fixed inset-0 bg-black/70"
+            onClick={() => setMobileFiltersOpen(false)}
+          />
+          <div className="relative z-10 flex h-full w-full max-w-[340px] flex-col border-l border-slate-800 bg-[#081221] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+              <span className="font-display text-sm font-bold text-white">
+                Filtros e Categorias
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen(false)}
+                aria-label="Fechar filtros"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain">
+              <RightSidebar
+                filters={filters}
+                onUpdateFilters={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
+                onApplySearch={() => {
+                  handleApplyAdvancedSearch();
+                  setMobileFiltersOpen(false);
+                }}
+                onResetFilters={handleResetFilters}
+                categories={categories}
+                equipments={equipments}
+                manufacturers={manufacturers}
+                revisions={revisions}
+                onSelectCategory={(catId) => {
+                  handleSelectCategory(catId);
+                  setMobileFiltersOpen(false);
+                }}
+                onViewAllCategories={() => {
+                  setSelectedCategoryId(null);
+                  setActiveView('categories');
+                  setMobileFiltersOpen(false);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main 3-Column Workspace */}
       <div className="flex flex-1 flex-col xl:flex-row">
         <div className="hidden lg:flex">
@@ -516,21 +590,21 @@ export default function App() {
         </div>
 
         {/* Center Main Viewport */}
-        <main className="min-w-0 flex-1 px-5 py-5 lg:px-6">
+        <main className="min-w-0 flex-1 px-3.5 py-4 sm:px-5 sm:py-5 lg:px-6">
           {activeView === 'home' && (
-            <div className="space-y-6">
+            <div className="space-y-5 sm:space-y-6">
               {/* Hero Banner */}
               <section className="relative overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0b192c]">
-                <div className="relative z-10 flex min-h-[144px] items-center justify-between gap-6 px-7 py-6">
-                  <div className="flex items-center gap-5">
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-400">
-                      <FileText className="h-9 w-9 stroke-[1.75]" />
+                <div className="relative z-10 flex min-h-[118px] items-center justify-between gap-4 px-4 py-5 sm:min-h-[144px] sm:gap-6 sm:px-7 sm:py-6">
+                  <div className="flex items-center gap-3.5 sm:gap-5">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-400 sm:h-16 sm:w-16">
+                      <FileText className="h-6 w-6 stroke-[1.75] sm:h-9 sm:w-9" />
                     </div>
                     <div>
-                      <h1 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-white">
+                      <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-[28px]">
                         Consulta Técnica
                       </h1>
-                      <p className="mt-1 text-sm sm:text-[15px] text-slate-300">
+                      <p className="mt-0.5 text-xs text-slate-300 sm:mt-1 sm:text-[15px]">
                         Pesquisa e visualização de documentos técnicos
                       </p>
                     </div>
@@ -538,14 +612,14 @@ export default function App() {
                 </div>
 
                 {/* Blended Industrial Plant Background on Right */}
-                <div className="pointer-events-none absolute inset-y-0 right-0 w-[62%] overflow-hidden">
+                <div className="pointer-events-none absolute inset-y-0 right-0 w-full overflow-hidden sm:w-[62%]">
                   <img
                     src={HERO_BANNER_IMAGE}
                     alt="Chão de fábrica industrial"
                     referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-center opacity-75"
+                    className="h-full w-full object-cover object-center opacity-40 sm:opacity-75"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#0b192c] via-[#0b192c]/70 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#0b192c] via-[#0b192c]/85 to-transparent sm:via-[#0b192c]/70" />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0b192c]/60 via-transparent to-[#0b192c]/30" />
                 </div>
               </section>
@@ -555,20 +629,22 @@ export default function App() {
                 <h2 className="mb-3 font-display text-[17px] font-bold text-white">
                   Acesso rápido
                 </h2>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                  {quickAccessCards.map((card) => (
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+                  {quickAccessCards.map((card, idx) => (
                     <button
                       key={card.id}
                       type="button"
                       onClick={() => handleQuickAccess(card.id)}
-                      className="group flex flex-col justify-between rounded-xl border border-slate-800/90 bg-[#0c192c] p-3.5 text-left transition-all duration-150 hover:border-blue-500/60 hover:bg-[#102138]"
+                      className={`group flex flex-col justify-between rounded-xl border border-slate-800/90 bg-[#0c192c] p-3 text-left transition-all duration-150 hover:border-blue-500/60 hover:bg-[#102138] sm:p-3.5 ${
+                        idx === 0 ? 'col-span-2 sm:col-span-1' : ''
+                      }`}
                     >
                       <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl shadow-md ${card.iconBg}`}
+                        className={`flex h-10 w-10 items-center justify-center rounded-xl shadow-md sm:h-11 sm:w-11 ${card.iconBg}`}
                       >
                         {card.icon}
                       </div>
-                      <div className="mt-3.5">
+                      <div className="mt-3 sm:mt-3.5">
                         <div className="text-[13px] font-semibold leading-tight text-white group-hover:text-blue-300">
                           {card.title}
                         </div>
@@ -832,8 +908,8 @@ export default function App() {
 
                 if (viewLayout === 'list' && activeView === 'catalog') {
                   return (
-                    <div className="overflow-hidden rounded-xl border border-slate-800 bg-[#0c192c]">
-                      <table className="w-full text-left text-xs">
+                    <div className="overflow-x-auto rounded-xl border border-slate-800 bg-[#0c192c]">
+                      <table className="w-full min-w-[680px] text-left text-xs">
                         <thead className="border-b border-slate-800 bg-[#081221] text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                           <tr>
                             <th className="px-4 py-3">Código</th>
@@ -891,22 +967,24 @@ export default function App() {
           )}
         </main>
 
-        {/* Right Sidebar */}
-        <RightSidebar
-          filters={filters}
-          onUpdateFilters={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
-          onApplySearch={handleApplyAdvancedSearch}
-          onResetFilters={handleResetFilters}
-          categories={categories}
-          equipments={equipments}
-          manufacturers={manufacturers}
-          revisions={revisions}
-          onSelectCategory={handleSelectCategory}
-          onViewAllCategories={() => {
-            setSelectedCategoryId(null);
-            setActiveView('categories');
-          }}
-        />
+        {/* Right Sidebar (Desktop xl+) */}
+        <div className="hidden xl:flex">
+          <RightSidebar
+            filters={filters}
+            onUpdateFilters={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
+            onApplySearch={handleApplyAdvancedSearch}
+            onResetFilters={handleResetFilters}
+            categories={categories}
+            equipments={equipments}
+            manufacturers={manufacturers}
+            revisions={revisions}
+            onSelectCategory={handleSelectCategory}
+            onViewAllCategories={() => {
+              setSelectedCategoryId(null);
+              setActiveView('categories');
+            }}
+          />
+        </div>
       </div>
 
       {/* Interactive Document Viewer Modal */}

@@ -20,8 +20,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const sidebarCategories = categories.filter((c) => c.showInSidebar);
 
   return (
-    <aside className="flex w-[264px] shrink-0 flex-col border-r border-slate-800/80 bg-[#081221]">
-      <div className="flex-1 overflow-y-auto px-3 py-4">
+    <aside className="flex w-[272px] max-w-[82vw] shrink-0 flex-col border-r border-slate-800/80 bg-[#081221] lg:w-[264px]">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4">
         <button
           type="button"
           onClick={onSelectHome}

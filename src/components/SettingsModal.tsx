@@ -154,39 +154,39 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2.5 backdrop-blur-xs sm:p-4"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1627] shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1627] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 bg-[#081221] px-5 py-4">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-start justify-between gap-2 border-b border-slate-800 bg-[#081221] px-4 py-3 sm:items-center sm:px-5 sm:py-4">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setTab('prefs')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 ${
                 tab === 'prefs'
                   ? 'bg-blue-600 text-white'
                   : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
-              <Database className="h-3.5 w-3.5" />
+              <Database className="h-3.5 w-3.5 shrink-0" />
               <span>Banco de Dados & Preferências</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('add')}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors sm:px-3 ${
                 tab === 'add'
                   ? 'bg-blue-600 text-white'
                   : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5 shrink-0" />
               <span>Enviar Arquivo / Documento</span>
             </button>
           </div>
@@ -194,14 +194,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar janela"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
+        <div className="flex-1 overflow-y-auto overscroll-contain">
         {tab === 'prefs' ? (
-          <form onSubmit={handleSaveSettings} className="space-y-4 p-5 text-sm">
+          <form onSubmit={handleSaveSettings} className="space-y-4 p-4 text-sm sm:p-5">
             {/* Supabase Structure Card */}
             <div className="rounded-xl border border-slate-800 bg-[#081221] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -307,7 +308,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </form>
         ) : (
-          <form onSubmit={handleCreateDocument} className="space-y-3.5 p-5 text-sm">
+          <form onSubmit={handleCreateDocument} className="space-y-3.5 p-4 text-sm sm:p-5">
             {uploadError && (
               <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
                 <AlertCircle className="h-4 w-4 shrink-0" />
@@ -336,7 +337,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
             </label>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">Código</label>
                 <input
@@ -347,7 +348,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   className="h-9 w-full rounded-lg border border-slate-700 bg-[#081221] px-3 text-xs text-white focus:border-blue-500 focus:outline-none"
                 />
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-medium text-slate-300">
                   Título do documento *
                 </label>
@@ -362,7 +363,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">Tipo</label>
                 <select
@@ -392,7 +393,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">Equipamento</label>
                 <input
@@ -465,6 +466,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

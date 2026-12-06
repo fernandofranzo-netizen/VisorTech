@@ -115,40 +115,51 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-0 backdrop-blur-xs sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Visualizando ${doc.title}`}
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1627] shadow-2xl"
+        className="flex h-[100dvh] w-full max-w-6xl flex-col overflow-hidden border-slate-700/80 bg-[#0b1627] shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl sm:border"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-[#081221] px-5 py-3.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono-tabular text-xs font-bold tracking-wide text-blue-400">
-                {doc.code}
-              </span>
-              <span className="text-slate-600">·</span>
-              <span className="text-xs font-medium text-slate-300">{doc.type}</span>
-              <span className="text-slate-600">·</span>
-              <span className="font-mono-tabular text-xs font-semibold text-slate-300">
-                {doc.revision}
-              </span>
+        <div className="flex flex-col gap-2.5 border-b border-slate-800 bg-[#081221] px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3.5">
+          <div className="flex items-start justify-between gap-2 sm:min-w-0 sm:flex-1">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-mono-tabular text-xs font-bold tracking-wide text-blue-400">
+                  {doc.code}
+                </span>
+                <span className="text-slate-600">·</span>
+                <span className="text-xs font-medium text-slate-300">{doc.type}</span>
+                <span className="text-slate-600">·</span>
+                <span className="font-mono-tabular text-xs font-semibold text-slate-300">
+                  {doc.revision}
+                </span>
+              </div>
+              <h2 className="mt-0.5 truncate font-display text-base font-bold text-white sm:text-lg">
+                {doc.title}
+              </h2>
             </div>
-            <h2 className="mt-0.5 truncate font-display text-lg font-bold text-white">
-              {doc.title}
-            </h2>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar visualizador"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white sm:hidden"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleCopyLink}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d192b] px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800"
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d192b] px-2.5 text-[11px] font-medium text-slate-200 transition-colors hover:bg-slate-800 sm:h-9 sm:px-3 sm:text-xs"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copied ? 'Copiado' : 'Copiar link'}</span>
@@ -160,7 +171,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 download={doc.code}
-                className="flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500"
+                className="flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-500 sm:h-9 sm:px-3.5 sm:text-xs"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>Abrir original</span>
@@ -170,7 +181,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             <button
               type="button"
               onClick={handleDownloadTechnicalSheet}
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-blue-500"
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-blue-500 sm:h-9 sm:px-3.5 sm:text-xs"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Baixar ficha</span>
@@ -181,7 +192,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               onClick={() => window.print()}
               title="Imprimir"
               aria-label="Imprimir visualização"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-[#0d192b] text-slate-300 hover:bg-slate-800 hover:text-white"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-[#0d192b] text-slate-300 hover:bg-slate-800 hover:text-white sm:h-9 sm:w-9"
             >
               <Printer className="h-4 w-4" />
             </button>
@@ -192,7 +203,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                 onClick={() => setConfirmDelete(true)}
                 title="Excluir documento"
                 aria-label="Excluir documento"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-[#0d192b] text-slate-300 hover:border-rose-500/60 hover:bg-rose-500/15 hover:text-rose-300"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-[#0d192b] text-slate-300 hover:border-rose-500/60 hover:bg-rose-500/15 hover:text-rose-300 sm:h-9 sm:w-9"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -202,7 +213,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Fechar visualizador"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
+              className="hidden h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-white sm:flex"
             >
               <X className="h-5 w-5" />
             </button>
@@ -246,11 +257,11 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
         )}
 
         {/* Body Split */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain lg:grid-cols-12 lg:overflow-hidden">
           {/* Left: Interactive Canvas */}
-          <div className="flex flex-col border-b border-slate-800 bg-[#060d18] lg:col-span-8 lg:border-r lg:border-b-0">
+          <div className="flex shrink-0 flex-col border-b border-slate-800 bg-[#060d18] lg:col-span-8 lg:min-h-0 lg:shrink lg:border-r lg:border-b-0">
             {/* Canvas Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#091322] px-4 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 bg-[#091322] px-3 py-2 text-xs sm:px-4">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -322,12 +333,12 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             </div>
 
             {/* Viewport */}
-            <div className="flex flex-1 items-center justify-center overflow-auto p-6">
+            <div className="flex flex-1 items-center justify-center overflow-auto p-3 sm:p-6">
               {isUploadedPdf && safePublicUrl ? (
                 <iframe
                   src={safePublicUrl}
                   title={doc.title}
-                  className="h-[520px] w-full rounded-lg border border-slate-700/80 bg-white shadow-xl"
+                  className="h-[340px] w-full rounded-lg border border-slate-700/80 bg-white shadow-xl sm:h-[520px]"
                 />
               ) : (
                 <div
@@ -341,7 +352,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           </div>
 
           {/* Right: Technical Metadata & Revisions */}
-          <div className="flex flex-col overflow-y-auto bg-[#0b1627] p-5 lg:col-span-4">
+          <div className="flex flex-col bg-[#0b1627] p-4 sm:p-5 lg:col-span-4 lg:overflow-y-auto">
             <div>
               <h3 className="text-xs font-semibold tracking-wider text-slate-400 uppercase">
                 Especificações do arquivo

@@ -52,7 +52,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   ];
 
   return (
-    <aside className="flex w-full xl:w-[320px] shrink-0 flex-col gap-4 border-l border-slate-800/80 bg-[#081221] p-4">
+    <aside className="flex w-full shrink-0 flex-col gap-4 border-t border-slate-800/80 bg-[#081221] p-4 xl:w-[320px] xl:border-t-0 xl:border-l">
       {/* Advanced Search Card */}
       <section className="rounded-xl border border-slate-800/90 bg-[#0c192c] p-4">
         <h2 className="font-display text-[15px] font-bold text-white">Pesquisa avançada</h2>
@@ -75,7 +75,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
             {/* Tipo de arquivo */}
             <div>
               <label className="mb-1 block text-[11px] font-medium text-slate-300">
@@ -205,7 +205,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
             <label className="mb-1.5 block text-[11px] font-medium text-slate-300">
               Data de modificação
             </label>
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {dateButtons.map((btn) => {
                 const active = filters.datePreset === btn.id;
                 return (
