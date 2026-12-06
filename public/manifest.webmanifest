@@ -1,0 +1,23 @@
+{
+  "name": "VisorTech — Consulta Técnica",
+  "short_name": "VisorTech",
+  "description": "Portal de pesquisa, organização e visualização de documentos técnicos, desenhos industriais, manuais e fotos de equipamentos por setor.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07101d",
+  "theme_color": "#081221",
+  "icons": [
+    {
+      "src": "/assets/aistudio/image_17b04f02_51135ff1.jpg",
+      "sizes": "1197x880",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/image_17b04f02_15e30eef.png",
+      "sizes": "1197x880",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
