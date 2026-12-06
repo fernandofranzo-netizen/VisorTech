@@ -1,6 +1,19 @@
 import React, { useState } from 'react';
-import { X, SlidersHorizontal, Plus, LockOpen, Check } from 'lucide-react';
+import {
+  X,
+  Database,
+  Plus,
+  Check,
+  Copy,
+  Download,
+  Upload,
+  Loader2,
+  AlertCircle,
+} from 'lucide-react';
 import { CategoryItem, DocumentType, TechnicalDocument } from '../types/documents';
+import { createDocumentWithUpload } from '../services/documentRepository';
+import { isSupabaseConfigured, SUPABASE_BUCKET } from '../lib/supabase';
+import schemaSql from '../../supabase/schema.sql?raw';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -24,21 +37,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [tab, setTab] = useState<'prefs' | 'add'>(initialTab);
   const [userInput, setUserInput] = useState(userName);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [sqlCopied, setSqlCopied] = useState(false);
 
   // Add document form state
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
-  const [type, setType] = useState<DocumentType>('Desenho técnico');
+  const [type, setType] = useState<DocumentType>('PDF');
   const [categoryId, setCategoryId] = useState('07');
   const [equipment, setEquipment] = useState('Laminadora 01');
   const [manufacturer, setManufacturer] = useState('Kampf');
   const [revision, setRevision] = useState('REV. 01');
   const [tagsText, setTagsText] = useState('ELÉTRICA, MANUTENÇÃO');
   const [summary, setSummary] = useState('');
-  const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | undefined>(undefined);
+  const [selectedFile, setSelectedFile] = useState<File | undefined>(undefined);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   React.useEffect(() => {
     setTab(initialTab);
+    setUploadError(null);
   }, [initialTab, isOpen]);
 
   if (!isOpen) return null;
@@ -52,92 +69,87 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTimeout(() => setSavedNotice(false), 2000);
   };
 
+  const handleCopySql = async () => {
+    try {
+      await navigator.clipboard.writeText(schemaSql);
+      setSqlCopied(true);
+      setTimeout(() => setSqlCopied(false), 2000);
+    } catch {
+      setSqlCopied(false);
+    }
+  };
+
+  const handleDownloadSql = () => {
+    const blob = new Blob([schemaSql], { type: 'text/sql;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'visortech_supabase_schema.sql';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setSelectedFile(file);
+    setUploadError(null);
+
+    const lower = file.name.toLowerCase();
     if (file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setUploadedPreviewUrl(reader.result);
-          setType('Imagem');
-        }
-      };
-      reader.readAsDataURL(file);
+      setType('Imagem');
+    } else if (lower.endsWith('.dwg') || lower.endsWith('.dxf')) {
+      setType('Desenho técnico');
+    } else if (lower.includes('manual')) {
+      setType('Manual');
+    } else if (file.type === 'application/pdf' || lower.endsWith('.pdf')) {
+      setType('PDF');
     }
+
     if (!title) {
       setTitle(file.name.replace(/\.[^.]+$/, ''));
     }
   };
 
-  const handleCreateDocument = (e: React.FormEvent) => {
+  const handleCreateDocument = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
 
-    const selectedCat = categories.find((c) => c.id === categoryId) || categories[0];
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const formattedDate = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()} ${pad(
-      now.getHours()
-    )}:${pad(now.getMinutes())}`;
+    setIsUploading(true);
+    setUploadError(null);
 
-    const finalCode =
-      code.trim().toUpperCase() ||
-      `${selectedCat.name.slice(0, 3)}-${Math.floor(100 + Math.random() * 900)}`;
+    try {
+      const selectedCat = categories.find((c) => c.id === categoryId) || categories[0];
+      const newDoc = await createDocumentWithUpload({
+        code,
+        title,
+        type,
+        category: selectedCat,
+        equipment,
+        manufacturer,
+        revision,
+        tags: tagsText
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean),
+        summary,
+        author: userName,
+        file: selectedFile,
+      });
 
-    const thumbnailKind = uploadedPreviewUrl
-      ? 'photo-laminadora'
-      : type === 'Desenho técnico'
-      ? 'cad-electrical'
-      : type === 'Manual'
-      ? 'manual-kampf'
-      : type === 'Imagem'
-      ? 'photo-valve'
-      : 'pdf-schematic';
-
-    const newDoc: TechnicalDocument = {
-      id: `doc-${Date.now()}`,
-      code: finalCode,
-      title: title.trim(),
-      type,
-      categoryId: selectedCat.id,
-      categoryLabel: `${selectedCat.code} - ${
-        selectedCat.name.charAt(0) + selectedCat.name.slice(1).toLowerCase()
-      }`,
-      equipment: equipment.trim() || 'Geral',
-      manufacturer: manufacturer.trim() || 'Padrão',
-      revision: type === 'Imagem' ? '-' : revision.trim() || 'REV. 01',
-      updatedAt: formattedDate,
-      updatedIso: now.toISOString(),
-      tags: tagsText
-        .split(',')
-        .map((s) => s.trim().toUpperCase())
-        .filter(Boolean),
-      fileSize: '2,4 MB',
-      pages: type === 'Imagem' ? undefined : 6,
-      drivePath: `CONSULTA TÉCNICA / ${selectedCat.label} / ${finalCode}`,
-      thumbnailKind,
-      imageUrl: uploadedPreviewUrl,
-      summary:
-        summary.trim() ||
-        `Documento técnico cadastrado diretamente no acervo aberto (${selectedCat.label}).`,
-      featuredRecent: true,
-      revisions: [
-        {
-          rev: type === 'Imagem' ? '-' : revision.trim() || 'REV. 01',
-          date: formattedDate.split(' ')[0],
-          author: userName,
-          notes: 'Documento adicionado ao catálogo de consulta.',
-        },
-      ],
-    };
-
-    onAddDocument(newDoc);
-    setCode('');
-    setTitle('');
-    setSummary('');
-    setUploadedPreviewUrl(undefined);
-    onClose();
+      onAddDocument(newDoc);
+      setCode('');
+      setTitle('');
+      setSummary('');
+      setSelectedFile(undefined);
+      onClose();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Erro ao enviar arquivo para o acervo.'
+      );
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -148,7 +160,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1627] shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0b1627] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-800 bg-[#081221] px-5 py-4">
@@ -162,8 +174,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              <span>Preferências</span>
+              <Database className="h-3.5 w-3.5" />
+              <span>Banco de Dados & Preferências</span>
             </button>
             <button
               type="button"
@@ -175,7 +187,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }`}
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Adicionar Documento</span>
+              <span>Enviar Arquivo / Documento</span>
             </button>
           </div>
           <button
@@ -190,16 +202,74 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {tab === 'prefs' ? (
           <form onSubmit={handleSaveSettings} className="space-y-4 p-5 text-sm">
-            <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-200">
-              <LockOpen className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              <div>
-                <div className="font-semibold text-emerald-300">
-                  Portal em modo de acesso aberto
+            {/* Supabase Structure Card */}
+            <div className="rounded-xl border border-slate-800 bg-[#081221] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-sm font-bold text-white">
+                    Estrutura Supabase (PostgreSQL + Storage)
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {isSupabaseConfigured
+                      ? 'Integrado via variáveis de ambiente (leitura e upload direto no Supabase).'
+                      : 'Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nas variáveis de ambiente da Vercel ou .env.'}
+                  </p>
                 </div>
-                <p className="mt-0.5 text-emerald-200/80">
-                  Todos os setores, desenhos técnicos, manuais e fotografias industriais estão
-                  liberados para consulta direta na rede sem bloqueio de login.
-                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleCopySql}
+                    className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0c192c] px-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                  >
+                    {sqlCopied ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{sqlCopied ? 'SQL Copiado' : 'Copiar SQL'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSql}
+                    className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 text-xs font-semibold text-white hover:bg-blue-500"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Baixar schema.sql</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1627] p-2.5">
+                  <div className="font-mono font-semibold text-blue-300">
+                    public.categories (18 setores)
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    Setores industriais de 01 - ADMINISTRATIVO a 20 - LOGÍSTICA.
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1627] p-2.5">
+                  <div className="font-mono font-semibold text-blue-300">public.documents</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    Metadados, código, equipamento, fabricante, revisão e URL do arquivo.
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1627] p-2.5">
+                  <div className="font-mono font-semibold text-blue-300">
+                    public.document_revisions & view_history
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    Controle de revisões técnicas e histórico recente de consultas.
+                  </div>
+                </div>
+                <div className="rounded-lg border border-slate-800/80 bg-[#0b1627] p-2.5">
+                  <div className="font-mono font-semibold text-emerald-300">
+                    Storage: {SUPABASE_BUCKET}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    Bucket público (até 50 MB/arquivo) para fotos, PDFs, manuais e CAD.
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -238,6 +308,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </form>
         ) : (
           <form onSubmit={handleCreateDocument} className="space-y-3.5 p-5 text-sm">
+            {uploadError && (
+              <div className="flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{uploadError}</span>
+              </div>
+            )}
+
+            {/* File Drop/Select */}
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-[#081221] px-4 py-4 text-center transition-colors hover:border-blue-500/70">
+              <Upload className="h-5 w-5 text-blue-400" />
+              <span className="mt-1.5 text-xs font-semibold text-slate-200">
+                {selectedFile
+                  ? `${selectedFile.name} (${(selectedFile.size / 1024 / 1024).toFixed(2)} MB)`
+                  : 'Selecionar foto, PDF, manual ou desenho técnico (até 50 MB)'}
+              </span>
+              <span className="mt-0.5 text-[11px] text-slate-400">
+                {isSupabaseConfigured
+                  ? `Será enviado ao bucket "${SUPABASE_BUCKET}" no Supabase`
+                  : 'PDF, PNG, JPG, WEBP, SVG, DWG ou DXF'}
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.svg,.dwg,.dxf,image/*,application/pdf"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </label>
+
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-300">Código</label>
@@ -324,29 +422,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  TAGs (separadas por vírgula)
-                </label>
-                <input
-                  type="text"
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
-                  className="h-9 w-full rounded-lg border border-slate-700 bg-[#081221] px-3 text-xs text-white focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-300">
-                  Anexar imagem local (opcional)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileUpload}
-                  className="block w-full text-xs text-slate-300 file:mr-2.5 file:rounded-md file:border-0 file:bg-slate-800 file:px-2.5 file:py-1.5 file:text-xs file:font-medium file:text-blue-300 hover:file:bg-slate-700"
-                />
-              </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-300">
+                TAGs (separadas por vírgula)
+              </label>
+              <input
+                type="text"
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-700 bg-[#081221] px-3 text-xs text-white focus:border-blue-500 focus:outline-none"
+              />
             </div>
 
             <div>
@@ -363,16 +448,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="flex justify-end gap-2 border-t border-slate-800 pt-3">
               <button
                 type="button"
+                disabled={isUploading}
                 onClick={onClose}
-                className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
+                className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+                disabled={isUploading}
+                className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
               >
-                Cadastrar no acervo
+                {isUploading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{isUploading ? 'Enviando...' : 'Cadastrar no acervo'}</span>
               </button>
             </div>
           </form>

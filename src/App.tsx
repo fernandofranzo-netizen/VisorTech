@@ -5,7 +5,6 @@ import {
   DraftingCompass,
   Image as ImageIcon,
   BookOpen,
-  Star,
   ChevronRight,
   ArrowRight,
   ArrowLeft,
@@ -21,15 +20,22 @@ import {
   CATEGORIES,
   HERO_BANNER_IMAGE,
   INITIAL_DOCUMENTS,
-  INITIAL_FAVORITE_IDS,
   INITIAL_HISTORY,
 } from './data/catalogData';
 import {
   AdvancedSearchFilters,
+  CategoryItem,
   HistoryEntry,
   QuickAccessFilter,
   TechnicalDocument,
 } from './types/documents';
+import {
+  deleteDocumentFromRepo,
+  fetchCategoriesFromRepo,
+  fetchDocumentsFromRepo,
+  fetchHistoryFromRepo,
+  recordDocumentViewInRepo,
+} from './services/documentRepository';
 import { TopBar } from './components/TopBar';
 import { LeftSidebar } from './components/LeftSidebar';
 import { RightSidebar } from './components/RightSidebar';
@@ -37,7 +43,7 @@ import { DocumentCard } from './components/DocumentCard';
 import { DocumentViewerModal } from './components/DocumentViewerModal';
 import { SettingsModal } from './components/SettingsModal';
 
-type ActiveView = 'home' | 'catalog' | 'favorites' | 'history' | 'categories';
+type ActiveView = 'home' | 'catalog' | 'history' | 'categories';
 
 const DEFAULT_FILTERS: AdvancedSearchFilters = {
   query: '',
@@ -54,7 +60,6 @@ const DEFAULT_FILTERS: AdvancedSearchFilters = {
 
 const STORAGE_KEYS = {
   docs: 'ct_documents_v1',
-  favorites: 'ct_favorites_v1',
   history: 'ct_history_v1',
   prefs: 'ct_prefs_v1',
 };
@@ -66,15 +71,6 @@ export default function App() {
       return saved ? JSON.parse(saved) : INITIAL_DOCUMENTS;
     } catch {
       return INITIAL_DOCUMENTS;
-    }
-  });
-
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.favorites);
-      return saved ? JSON.parse(saved) : INITIAL_FAVORITE_IDS;
-    } catch {
-      return INITIAL_FAVORITE_IDS;
     }
   });
 
@@ -104,29 +100,56 @@ export default function App() {
     }
   });
 
+  const [categories, setCategories] = useState<CategoryItem[]>(CATEGORIES);
+  const [dataSource, setDataSource] = useState<'supabase' | 'local'>('local');
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+
   useEffect(() => {
+    let active = true;
+
+    const loadCatalog = async () => {
+      setIsLoadingCatalog(true);
+      try {
+        const [cats, docsResult, hist] = await Promise.all([
+          fetchCategoriesFromRepo(),
+          fetchDocumentsFromRepo(),
+          fetchHistoryFromRepo(),
+        ]);
+        if (!active) return;
+        setCategories(cats);
+        setDataSource(docsResult.source);
+        if (docsResult.source === 'supabase') {
+          setDocuments(docsResult.documents);
+          setHistory(hist);
+        }
+      } finally {
+        if (active) setIsLoadingCatalog(false);
+      }
+    };
+
+    void loadCatalog();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (dataSource !== 'local') return;
     try {
       localStorage.setItem(STORAGE_KEYS.docs, JSON.stringify(documents));
     } catch {
       // ignore storage quota errors
     }
-  }, [documents]);
+  }, [documents, dataSource]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.favorites, JSON.stringify(favoriteIds));
-    } catch {
-      // ignore
-    }
-  }, [favoriteIds]);
-
-  useEffect(() => {
+    if (dataSource !== 'local') return;
     try {
       localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history));
     } catch {
       // ignore
     }
-  }, [history]);
+  }, [history, dataSource]);
 
   useEffect(() => {
     try {
@@ -246,11 +269,6 @@ export default function App() {
     return documents.slice(0, 6);
   }, [documents]);
 
-  const favoriteDocuments = useMemo(
-    () => documents.filter((d) => favoriteIds.includes(d.id)),
-    [documents, favoriteIds]
-  );
-
   const historyDocuments = useMemo(() => {
     return history
       .map((entry) => {
@@ -259,12 +277,6 @@ export default function App() {
       })
       .filter(Boolean) as { doc: TechnicalDocument; viewedAt: string }[];
   }, [history, documents]);
-
-  const handleToggleFavorite = (docId: string) => {
-    setFavoriteIds((prev) =>
-      prev.includes(docId) ? prev.filter((id) => id !== docId) : [...prev, docId]
-    );
-  };
 
   const handleOpenDocument = (doc: TechnicalDocument) => {
     setSelectedDoc(doc);
@@ -278,6 +290,15 @@ export default function App() {
       const filtered = prev.filter((item) => item.documentId !== doc.id);
       return [{ documentId: doc.id, viewedAt }, ...filtered].slice(0, 24);
     });
+
+    void recordDocumentViewInRepo(doc.id);
+  };
+
+  const handleDeleteDocument = async (doc: TechnicalDocument) => {
+    await deleteDocumentFromRepo(doc);
+    setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
+    setHistory((prev) => prev.filter((item) => item.documentId !== doc.id));
+    setSelectedDoc((current) => (current?.id === doc.id ? null : current));
   };
 
   const handleSelectHome = () => {
@@ -299,11 +320,6 @@ export default function App() {
     if (target === 'all_categories') {
       setSelectedCategoryId(null);
       setActiveView('categories');
-      return;
-    }
-    if (target === 'favorites') {
-      setSelectedCategoryId(null);
-      setActiveView('favorites');
       return;
     }
     setSelectedCategoryId(null);
@@ -348,13 +364,24 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  // Counts displayed on Quick Access cards (matching screenshot baseline + live deltas)
-  const extraDocs = Math.max(0, documents.length - INITIAL_DOCUMENTS.length);
-  const drawingsCount = (1248 + documents.filter((d) => d.id.startsWith('doc-17') && d.type === 'Desenho técnico').length).toLocaleString('pt-BR');
-  const imagesCount = (856 + documents.filter((d) => d.id.startsWith('doc-17') && d.type === 'Imagem').length).toLocaleString('pt-BR');
-  const pdfsCount = (642 + documents.filter((d) => d.id.startsWith('doc-17') && d.type === 'PDF').length).toLocaleString('pt-BR');
-  const manualsCount = (328 + documents.filter((d) => d.id.startsWith('doc-17') && d.type === 'Manual').length).toLocaleString('pt-BR');
-  const quickFavoritesCount = 36 + favoriteIds.length; // 42 initially, updates dynamically
+  // Counts displayed on Quick Access cards (matching baseline + live deltas)
+  const baseDrawings = INITIAL_DOCUMENTS.filter((d) => d.type === 'Desenho técnico').length;
+  const baseImages = INITIAL_DOCUMENTS.filter((d) => d.type === 'Imagem').length;
+  const basePdfs = INITIAL_DOCUMENTS.filter((d) => d.type === 'PDF').length;
+  const baseManuals = INITIAL_DOCUMENTS.filter((d) => d.type === 'Manual').length;
+
+  const drawingsCount = (
+    1248 + Math.max(0, documents.filter((d) => d.type === 'Desenho técnico').length - baseDrawings)
+  ).toLocaleString('pt-BR');
+  const imagesCount = (
+    856 + Math.max(0, documents.filter((d) => d.type === 'Imagem').length - baseImages)
+  ).toLocaleString('pt-BR');
+  const pdfsCount = (
+    642 + Math.max(0, documents.filter((d) => d.type === 'PDF').length - basePdfs)
+  ).toLocaleString('pt-BR');
+  const manualsCount = (
+    328 + Math.max(0, documents.filter((d) => d.type === 'Manual').length - baseManuals)
+  ).toLocaleString('pt-BR');
 
   const quickAccessCards: {
     id: QuickAccessFilter;
@@ -366,14 +393,14 @@ export default function App() {
     {
       id: 'all_categories',
       title: 'Todas as categorias',
-      subtitle: `${CATEGORIES.length} categorias`,
+      subtitle: `${categories.length} categorias`,
       icon: <Folder className="h-5 w-5 text-white" />,
       iconBg: 'bg-gradient-to-br from-blue-500 to-blue-700',
     },
     {
       id: 'Desenho técnico',
       title: 'Desenhos técnicos',
-      subtitle: `${extraDocs ? (1248 + extraDocs).toLocaleString('pt-BR') : drawingsCount} arquivos`,
+      subtitle: `${drawingsCount} arquivos`,
       icon: <DraftingCompass className="h-5 w-5 text-white" />,
       iconBg: 'bg-gradient-to-br from-emerald-500 to-teal-700',
     },
@@ -398,17 +425,10 @@ export default function App() {
       icon: <BookOpen className="h-5 w-5 text-white" />,
       iconBg: 'bg-gradient-to-br from-amber-400 to-orange-600',
     },
-    {
-      id: 'favorites',
-      title: 'Favoritos',
-      subtitle: `${quickFavoritesCount} arquivos`,
-      icon: <Star className="h-5 w-5 fill-white text-white" />,
-      iconBg: 'bg-gradient-to-br from-pink-500 to-rose-600',
-    },
   ];
 
   const activeCategoryObj = selectedCategoryId
-    ? CATEGORIES.find((c) => c.id === selectedCategoryId)
+    ? categories.find((c) => c.id === selectedCategoryId)
     : null;
 
   return (
@@ -444,7 +464,7 @@ export default function App() {
           className="flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0d192b] px-3 py-1.5 text-xs font-medium text-slate-200"
         >
           <Menu className="h-4 w-4" />
-          <span>Categorias ({CATEGORIES.length})</span>
+          <span>Categorias ({categories.length})</span>
         </button>
         <button
           type="button"
@@ -465,7 +485,7 @@ export default function App() {
           <div className="fixed inset-0 bg-black/70" onClick={() => setMobileMenuOpen(false)} />
           <div className="relative z-10 flex h-full">
             <LeftSidebar
-              categories={CATEGORIES}
+              categories={categories}
               activeCategoryId={selectedCategoryId}
               isHomeActive={activeView === 'home'}
               onSelectHome={handleSelectHome}
@@ -487,7 +507,7 @@ export default function App() {
       <div className="flex flex-1 flex-col xl:flex-row">
         <div className="hidden lg:flex">
           <LeftSidebar
-            categories={CATEGORIES}
+            categories={categories}
             activeCategoryId={selectedCategoryId}
             isHomeActive={activeView === 'home'}
             onSelectHome={handleSelectHome}
@@ -535,7 +555,7 @@ export default function App() {
                 <h2 className="mb-3 font-display text-[17px] font-bold text-white">
                   Acesso rápido
                 </h2>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                   {quickAccessCards.map((card) => (
                     <button
                       key={card.id}
@@ -568,18 +588,23 @@ export default function App() {
                   <h2 className="font-display text-[17px] font-bold text-white">
                     Arquivos recentes
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategoryId(null);
-                      setFilters(DEFAULT_FILTERS);
-                      setActiveView('catalog');
-                    }}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-blue-400 transition-colors hover:text-blue-300"
-                  >
-                    <span>Ver todos</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {isLoadingCatalog && (
+                      <span className="text-xs text-slate-400">Sincronizando...</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategoryId(null);
+                        setFilters(DEFAULT_FILTERS);
+                        setActiveView('catalog');
+                      }}
+                      className="flex items-center gap-1.5 text-xs font-semibold text-blue-400 transition-colors hover:text-blue-300"
+                    >
+                      <span>Ver todos</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
@@ -587,8 +612,6 @@ export default function App() {
                     <DocumentCard
                       key={doc.id}
                       doc={doc}
-                      isFavorite={favoriteIds.includes(doc.id)}
-                      onToggleFavorite={handleToggleFavorite}
                       onOpenDocument={handleOpenDocument}
                     />
                   ))}
@@ -611,13 +634,13 @@ export default function App() {
                     <span>Voltar ao Início</span>
                   </button>
                   <h1 className="font-display text-xl font-bold text-white">
-                    Todas as Categorias ({CATEGORIES.length})
+                    Todas as Categorias ({categories.length})
                   </h1>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
@@ -644,8 +667,8 @@ export default function App() {
             </div>
           )}
 
-          {/* Filtered Catalog / Favorites / History Views */}
-          {(activeView === 'catalog' || activeView === 'favorites' || activeView === 'history') && (
+          {/* Filtered Catalog / History Views */}
+          {(activeView === 'catalog' || activeView === 'history') && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
                 <div>
@@ -658,9 +681,7 @@ export default function App() {
                     <span>Voltar ao Início</span>
                   </button>
                   <h1 className="font-display text-xl font-bold text-white">
-                    {activeView === 'favorites'
-                      ? `Favoritos (${favoriteDocuments.length})`
-                      : activeView === 'history'
+                    {activeView === 'history'
                       ? `Histórico de Visualização (${historyDocuments.length})`
                       : activeCategoryObj
                       ? activeCategoryObj.label
@@ -771,9 +792,7 @@ export default function App() {
               {/* Content Display */}
               {(() => {
                 const itemsToRender =
-                  activeView === 'favorites'
-                    ? favoriteDocuments.map((doc) => ({ doc, viewedAt: undefined }))
-                    : activeView === 'history'
+                  activeView === 'history'
                     ? historyDocuments
                     : filteredDocuments.map((doc) => ({ doc, viewedAt: undefined }));
 
@@ -861,8 +880,6 @@ export default function App() {
                       <DocumentCard
                         key={`${doc.id}-${viewedAt || 'cat'}`}
                         doc={doc}
-                        isFavorite={favoriteIds.includes(doc.id)}
-                        onToggleFavorite={handleToggleFavorite}
                         onOpenDocument={handleOpenDocument}
                         viewedAt={viewedAt}
                       />
@@ -880,7 +897,7 @@ export default function App() {
           onUpdateFilters={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
           onApplySearch={handleApplyAdvancedSearch}
           onResetFilters={handleResetFilters}
-          categories={CATEGORIES}
+          categories={categories}
           equipments={equipments}
           manufacturers={manufacturers}
           revisions={revisions}
@@ -895,14 +912,13 @@ export default function App() {
       {/* Interactive Document Viewer Modal */}
       <DocumentViewerModal
         doc={selectedDoc}
-        isFavorite={selectedDoc ? favoriteIds.includes(selectedDoc.id) : false}
-        onToggleFavorite={handleToggleFavorite}
         onClose={() => setSelectedDoc(null)}
         onSelectTag={(tag) => {
           setSelectedCategoryId(null);
           setFilters({ ...DEFAULT_FILTERS, tag });
           setActiveView('catalog');
         }}
+        onDeleteDocument={handleDeleteDocument}
       />
 
       {/* Settings & Add Document Modal */}
@@ -914,7 +930,7 @@ export default function App() {
         onUpdateWorkspace={(patch) =>
           setWorkspacePrefs((prev: typeof workspacePrefs) => ({ ...prev, ...patch }))
         }
-        categories={CATEGORIES}
+        categories={categories}
         onAddDocument={(newDoc) => {
           setDocuments((prev) => [newDoc, ...prev]);
           setActiveView('catalog');

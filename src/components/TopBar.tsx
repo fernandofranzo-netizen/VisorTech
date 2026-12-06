@@ -16,8 +16,8 @@ interface TopBarProps {
   onSearchChange: (q: string) => void;
   onSearchSubmit: () => void;
   historyCount: number;
-  activeSection: 'home' | 'catalog' | 'favorites' | 'history' | 'categories';
-  onSelectSection: (section: 'home' | 'catalog' | 'favorites' | 'history' | 'categories') => void;
+  activeSection: 'home' | 'catalog' | 'history' | 'categories';
+  onSelectSection: (section: 'home' | 'catalog' | 'history' | 'categories') => void;
   onOpenSettings: () => void;
   onOpenAddDoc: () => void;
   onExportCsv: () => void;

@@ -392,8 +392,6 @@ export const INITIAL_DOCUMENTS: TechnicalDocument[] = [
   },
 ];
 
-export const INITIAL_FAVORITE_IDS = ['doc-1', 'doc-5', 'doc-7', 'doc-9', 'doc-10', 'doc-12'];
-
 export const INITIAL_HISTORY = [
   { documentId: 'doc-1', viewedAt: '02/10/2026 14:40' },
   { documentId: 'doc-2', viewedAt: '02/10/2026 11:52' },

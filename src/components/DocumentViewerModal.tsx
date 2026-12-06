@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   X,
-  Star,
   ZoomIn,
   ZoomOut,
   RotateCcw,
@@ -15,34 +14,61 @@ import {
   ChevronRight,
   Clock,
   Tag,
+  Trash2,
+  ExternalLink,
 } from 'lucide-react';
 import { TechnicalDocument } from '../types/documents';
 import { TechnicalThumbnail } from './TechnicalThumbnail';
 
 interface DocumentViewerModalProps {
   doc: TechnicalDocument | null;
-  isFavorite: boolean;
-  onToggleFavorite: (id: string) => void;
   onClose: () => void;
   onSelectTag: (tag: string) => void;
+  onDeleteDocument?: (doc: TechnicalDocument) => Promise<void>;
 }
 
 export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
   doc,
-  isFavorite,
-  onToggleFavorite,
   onClose,
   onSelectTag,
+  onDeleteDocument,
 }) => {
   const [zoom, setZoom] = useState(1);
   const [blueprintMode, setBlueprintMode] = useState(false);
   const [page, setPage] = useState(1);
   const [copied, setCopied] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  React.useEffect(() => {
+    setZoom(1);
+    setPage(1);
+    setConfirmDelete(false);
+    setBlueprintMode(false);
+  }, [doc?.id]);
 
   if (!doc) return null;
 
+  const isSafeAssetUrl = (url?: string): boolean => {
+    if (!url) return false;
+    if (url.startsWith('data:image/') || url.startsWith('data:application/pdf')) return true;
+    try {
+      const parsed = new URL(url, window.location.origin);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  };
+
+  const safePublicUrl = isSafeAssetUrl(doc.publicUrl) ? doc.publicUrl : undefined;
   const totalPages = doc.pages || 1;
   const isDrawing = doc.type === 'Desenho técnico';
+  const isUploadedPdf = Boolean(
+    safePublicUrl &&
+      (doc.mimeType === 'application/pdf' ||
+        safePublicUrl.toLowerCase().includes('.pdf') ||
+        safePublicUrl.startsWith('data:application/pdf'))
+  );
 
   const handleCopyLink = async () => {
     try {
@@ -121,25 +147,25 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => onToggleFavorite(doc.id)}
-              className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
-                isFavorite
-                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                  : 'border-slate-700 bg-[#0d192b] text-slate-200 hover:bg-slate-800'
-              }`}
-            >
-              <Star className={`h-3.5 w-3.5 ${isFavorite ? 'fill-amber-400 text-amber-400' : ''}`} />
-              <span>{isFavorite ? 'Favoritado' : 'Favoritar'}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={handleCopyLink}
               className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0d192b] px-3 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-800"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copied ? 'Copiado' : 'Copiar link'}</span>
             </button>
+
+            {safePublicUrl && (
+              <a
+                href={safePublicUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                download={doc.code}
+                className="flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span>Abrir original</span>
+              </a>
+            )}
 
             <button
               type="button"
@@ -160,6 +186,18 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
               <Printer className="h-4 w-4" />
             </button>
 
+            {onDeleteDocument && (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                title="Excluir documento"
+                aria-label="Excluir documento"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-[#0d192b] text-slate-300 hover:border-rose-500/60 hover:bg-rose-500/15 hover:text-rose-300"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onClose}
@@ -170,6 +208,42 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
             </button>
           </div>
         </div>
+
+        {confirmDelete && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rose-500/30 bg-rose-950/40 px-5 py-3 text-xs">
+            <span className="font-medium text-rose-200">
+              Confirmar exclusão definitiva de <strong>{doc.code} — {doc.title}</strong>?
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setConfirmDelete(false)}
+                className="rounded-md border border-slate-700 bg-[#081221] px-3 py-1.5 text-slate-200 hover:bg-slate-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={async () => {
+                  if (!onDeleteDocument) return;
+                  setIsDeleting(true);
+                  try {
+                    await onDeleteDocument(doc);
+                    setConfirmDelete(false);
+                    onClose();
+                  } finally {
+                    setIsDeleting(false);
+                  }
+                }}
+                className="rounded-md bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+              >
+                {isDeleting ? 'Excluindo...' : 'Confirmar exclusão'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Body Split */}
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-12">
@@ -249,12 +323,20 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
 
             {/* Viewport */}
             <div className="flex flex-1 items-center justify-center overflow-auto p-6">
-              <div
-                className="aspect-[16/9] w-full max-w-3xl overflow-hidden rounded-lg border border-slate-700/80 shadow-xl transition-transform duration-150"
-                style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
-              >
-                <TechnicalThumbnail doc={doc} large blueprintMode={blueprintMode} />
-              </div>
+              {isUploadedPdf && safePublicUrl ? (
+                <iframe
+                  src={safePublicUrl}
+                  title={doc.title}
+                  className="h-[520px] w-full rounded-lg border border-slate-700/80 bg-white shadow-xl"
+                />
+              ) : (
+                <div
+                  className="aspect-[16/9] w-full max-w-3xl overflow-hidden rounded-lg border border-slate-700/80 shadow-xl transition-transform duration-150"
+                  style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
+                >
+                  <TechnicalThumbnail doc={doc} large blueprintMode={blueprintMode} />
+                </div>
+              )}
             </div>
           </div>
 

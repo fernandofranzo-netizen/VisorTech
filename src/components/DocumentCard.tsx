@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Star,
   FileText,
   Image as ImageIcon,
   DraftingCompass,
@@ -12,16 +11,12 @@ import { TechnicalThumbnail } from './TechnicalThumbnail';
 
 interface DocumentCardProps {
   doc: TechnicalDocument;
-  isFavorite: boolean;
-  onToggleFavorite: (id: string) => void;
   onOpenDocument: (doc: TechnicalDocument) => void;
   viewedAt?: string;
 }
 
 export const DocumentCard: React.FC<DocumentCardProps> = ({
   doc,
-  isFavorite,
-  onToggleFavorite,
   onOpenDocument,
   viewedAt,
 }) => {
@@ -47,21 +42,6 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
       {/* Thumbnail Preview Box */}
       <div className="relative aspect-[16/8.6] w-full overflow-hidden rounded-lg border border-slate-700/60 bg-slate-900">
         <TechnicalThumbnail doc={doc} />
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleFavorite(doc.id);
-          }}
-          aria-label={isFavorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
-          className={`absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-md border backdrop-blur-xs transition-colors ${
-            isFavorite
-              ? 'border-amber-400/70 bg-slate-900/75 text-amber-400'
-              : 'border-slate-500/50 bg-slate-900/65 text-slate-200 hover:border-amber-400 hover:text-amber-300'
-          }`}
-        >
-          <Star className={`h-3.5 w-3.5 ${isFavorite ? 'fill-amber-400 text-amber-400' : ''}`} />
-        </button>
       </div>
 
       {/* Metadata Body */}
@@ -70,21 +50,6 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
           <span className="font-mono-tabular text-[13px] font-bold tracking-tight text-white">
             {doc.code}
           </span>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(doc.id);
-            }}
-            aria-label={isFavorite ? 'Remover dos favoritos' : 'Favoritar'}
-            className="text-slate-400 transition-colors hover:text-amber-400"
-          >
-            <Star
-              className={`h-3.5 w-3.5 ${
-                isFavorite ? 'fill-amber-400 text-amber-400' : 'text-blue-400/80'
-              }`}
-            />
-          </button>
         </div>
 
         <h3 className="mt-0.5 line-clamp-1 text-[13.5px] font-medium text-blue-300 transition-colors group-hover:text-blue-200">

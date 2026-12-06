@@ -5,8 +5,7 @@ export type QuickAccessFilter =
   | 'Desenho técnico'
   | 'Imagem'
   | 'PDF'
-  | 'Manual'
-  | 'favorites';
+  | 'Manual';
 
 export type DateRangePreset = 'today' | '7d' | '30d' | 'custom' | 'all';
 
@@ -43,6 +42,8 @@ export interface TechnicalDocument {
   fileSize: string;
   pages?: number;
   drivePath: string;
+  publicUrl?: string;
+  mimeType?: string;
   thumbnailKind:
     | 'cad-electrical'
     | 'cad-mechanical'
